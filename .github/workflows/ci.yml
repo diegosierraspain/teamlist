@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Security, zero-storage, zero-inline-style and zero-CDN check
+        run: |
+          if grep -rnE "fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com" dist/; then
+            echo "ERROR: Forbidden external CDN reference detected in dist/"
+            exit 1
+          fi
+          if grep -rnE "innerHTML|outerHTML|document\.write" src/; then
+            echo "ERROR: Forbidden unsafe DOM API detected in src/"
+            exit 1
+          fi
+          if grep -rnE "localStorage|sessionStorage|document\.cookie|indexedDB" src/; then
+            echo "ERROR: Forbidden browser storage API detected in src/"
+            exit 1
+          fi
+          if grep -n "style=" index.html; then
+            echo "ERROR: Inline style attribute detected in index.html"
+            exit 1
+          fi
+          echo "All security checks passed."

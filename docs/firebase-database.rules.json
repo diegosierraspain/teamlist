@@ -1,0 +1,14 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      ".read": false,
+      ".write": false,
+      "$roomId": {
+        ".read": "$roomId.matches(/^[A-Za-z0-9_-]{16,40}$/)",
+        ".write": "$roomId.matches(/^[A-Za-z0-9_-]{16,40}$/) && (!newData.exists() || (newData.hasChildren(['version', 'updatedAt', 'updatedBy', 'state']) && newData.child('version').isNumber() && newData.child('updatedAt').isString() && newData.child('updatedBy').isString() && newData.child('updatedBy').val().length <= 40 && newData.child('state').child('title').isString() && newData.child('state').child('title').val().length <= 80))"
+      }
+    }
+  }
+}

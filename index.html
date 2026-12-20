@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://photon.komoot.io https://*.firebasedatabase.app https://*.firebaseio.com https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="referrer" content="no-referrer">
+  <title>TeamList — Listas y gastos en grupo</title>
+  <meta name="description" content="Organiza eventos, compras y gastos en grupo de forma sencilla desde el móvil. Funciona sin servidor o con tu propio Firebase o Supabase en tiempo real.">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TeamList">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+</head>
+<body>
+  <div class="app" id="app-root">
+    <!-- Compact Top Header -->
+    <header class="header">
+      <div class="header-inner">
+        <button type="button" id="btn-go-home" class="brand brand-btn" aria-label="Volver a la pantalla de inicio">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 512 512" fill="none">
+              <defs>
+                <linearGradient id="hdr-tl-cyan" x1="120" y1="120" x2="400" y2="400" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#38bdf8"/>
+                  <stop offset="100%" stop-color="#6366f1"/>
+                </linearGradient>
+              </defs>
+              <path d="M128 176l28 28 52-52" stroke="#10b981" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M256 176h130" stroke="#ffffff" stroke-width="34" stroke-linecap="round"/>
+              <path d="M128 272l28 28 52-52" stroke="url(#hdr-tl-cyan)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M256 272h130" stroke="#ffffff" stroke-opacity="0.88" stroke-width="34" stroke-linecap="round"/>
+              <circle cx="164" cy="368" r="22" fill="#6366f1"/>
+              <path d="M256 368h98" stroke="#94a3b8" stroke-opacity="0.85" stroke-width="34" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>TeamList</h1>
+            <span id="sync-status-pill" class="sync-pill sync-pill-offline">Sin servidor</span>
+          </div>
+        </button>
+
+        <div class="header-actions no-print">
+          <button type="button" id="btn-share-top" class="btn btn-primary btn-sm" hidden>Compartir</button>
+          <button type="button" id="btn-theme" class="btn btn-secondary btn-sm btn-icon-label" aria-label="Cambiar tema visual">
+            <span id="theme-label">Sistema</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- VIEW A: HOME SCREEN -->
+    <section id="home-screen" class="home-screen">
+      <div class="home-hero panel">
+        <div class="home-logo" aria-hidden="true">
+          <svg viewBox="0 0 512 512" fill="none">
+            <defs>
+              <linearGradient id="home-tl-cyan" x1="120" y1="120" x2="400" y2="400" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#6366f1"/>
+              </linearGradient>
+            </defs>
+            <path d="M128 176l28 28 52-52" stroke="#10b981" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M256 176h130" stroke="#ffffff" stroke-width="34" stroke-linecap="round"/>
+            <path d="M128 272l28 28 52-52" stroke="url(#home-tl-cyan)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M256 272h130" stroke="#ffffff" stroke-opacity="0.88" stroke-width="34" stroke-linecap="round"/>
+            <circle cx="164" cy="368" r="22" fill="#6366f1"/>
+            <path d="M256 368h98" stroke="#94a3b8" stroke-opacity="0.85" stroke-width="34" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h2 class="home-title">Organiza planes, compras y gastos en grupo</h2>
+        <p class="home-subtitle">Sencillo, rápido y sin Excel. Funciona en cualquier móvil.</p>
+
+        <button type="button" id="btn-home-resume" class="btn btn-secondary home-resume-btn" hidden></button>
+      </div>
+
+      <div class="home-actions-grid">
+        <button type="button" id="btn-home-start" class="home-action-card home-action-primary">
+          <span class="home-action-icon" aria-hidden="true">+</span>
+          <strong>Iniciar evento</strong>
+          <span>Elige un tipo de plan o empieza desde cero en 2 pasos.</span>
+        </button>
+
+        <button type="button" id="btn-home-load" class="home-action-card home-action-secondary" aria-expanded="false" aria-controls="home-load-panel">
+          <span class="home-action-icon" aria-hidden="true">↗</span>
+          <strong>Cargar evento</strong>
+          <span>Abre un archivo guardado (.json) o pega un enlace compartido.</span>
+        </button>
+      </div>
+
+      <!-- Inline Direct Loader (skips wizard completely) -->
+      <section id="home-load-panel" class="panel home-load-panel" hidden>
+        <h3>Cargar un evento existente</h3>
+        <p class="panel-subtitle">Irán directamente a tu lista sin pasar por el asistente inicial.</p>
+
+        <div class="home-load-file-row">
+          <button type="button" id="btn-home-import-json" class="btn btn-secondary btn-sm">Subir archivo .json</button>
+        </div>
+
+        <form id="home-load-link-form" class="home-load-link-form">
+          <div class="field">
+            <label for="home-link-input">O pega un enlace compartido (#s=... o #room=...)</label>
+            <input type="text" id="home-link-input" placeholder="https://.../#s=... o #room=...">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Abrir enlace</button>
+        </form>
+      </section>
+
+      <!-- Clear Realtime Provider Banner -->
+      <section class="panel home-sync-card">
+        <div class="home-sync-head">
+          <span id="home-provider-badge" class="sync-pill sync-pill-offline">Sin servidor · 0 datos guardados</span>
+          <button type="button" id="btn-home-sync-guide" class="btn btn-ghost btn-xs">Configurar Firebase / Supabase</button>
+        </div>
+        <p id="home-sync-desc" class="panel-subtitle">
+          Crea tu lista primero sin registrarte. Si quieres sincronizar cambios en tiempo real entre móviles, podrás activarlo al pulsar <strong>Compartir</strong> en tu propia copia con Firebase o Supabase.
+        </p>
+      </section>
+    </section>
+
+    <!-- VIEW B: 2-STEP EVENT WIZARD -->
+    <section id="wizard-screen" class="wizard-screen" hidden>
+      <!-- Step 1: Template picker -->
+      <div id="wizard-step-1" class="panel wizard-card">
+        <span class="wizard-step-badge">Paso 1 de 2</span>
+        <h2 class="wizard-title">¿Qué tipo de evento vas a montar?</h2>
+        <p class="panel-subtitle">Elige una plantilla predefinida o empieza totalmente desde cero.</p>
+        <div id="wizard-templates-grid" class="templates-grid wizard-templates-grid"></div>
+        <div class="wizard-nav-row">
+          <button type="button" id="btn-wiz-back-home" class="btn btn-ghost btn-sm">← Volver al inicio</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Essential initial details -->
+      <div id="wizard-step-2" class="panel wizard-card" hidden>
+        <span class="wizard-step-badge">Paso 2 de 2</span>
+        <h2 class="wizard-title">Datos iniciales del evento</h2>
+        <p class="panel-subtitle" id="wiz-selected-template-label">Personaliza lo básico. Podrás cambiarlo todo después.</p>
+
+        <form id="wizard-form" class="modal-form mt-12">
+          <div class="field">
+            <label for="wiz-title">Nombre del evento o lista</label>
+            <input type="text" id="wiz-title" maxlength="80" placeholder="Ej. Barbacoa de fin de semana" required>
+          </div>
+
+          <div class="edit-two-col">
+            <div class="field">
+              <label for="wiz-date">Fecha (opcional)</label>
+              <input type="date" id="wiz-date">
+            </div>
+            <div class="field" id="wiz-budget-field">
+              <label for="wiz-budget">Presupuesto (<span class="js-currency-symbol">€</span>)</label>
+              <input type="number" id="wiz-budget" min="0" max="10000000" step="1" inputmode="decimal" placeholder="Opcional">
+            </div>
+          </div>
+
+          <div class="field location-field">
+            <label for="wiz-location">Lugar (opcional)</label>
+            <div class="input-clear-wrap">
+              <input type="text" id="wiz-location" maxlength="80" autocomplete="off" placeholder="Escribe para buscar o pega Maps...">
+              <button type="button" id="btn-wiz-clear-location" class="btn-clear-input" aria-label="Borrar ubicación" hidden>×</button>
+            </div>
+            <span id="wiz-location-status" class="hint-text" hidden>Buscando lugares...</span>
+            <ul id="wiz-location-suggestions" class="suggestions-list" role="listbox" aria-label="Sugerencias de ubicación" hidden></ul>
+          </div>
+
+          <div class="field" id="wiz-attendees-field">
+            <label for="wiz-attendees">¿Cuántos vais en total?</label>
+            <div class="stepper stepper-full">
+              <button type="button" id="btn-wiz-att-minus" class="stepper-btn" aria-label="Restar un asistente">−</button>
+              <input type="number" id="wiz-attendees" class="stepper-input stepper-input-grow" min="0" max="500" step="1" inputmode="numeric">
+              <button type="button" id="btn-wiz-att-plus" class="stepper-btn" aria-label="Sumar un asistente">+</button>
+            </div>
+          </div>
+
+          <label class="checkbox-label" id="wiz-samples-row">
+            <input type="checkbox" id="wiz-include-samples" checked>
+            <span>Incluir elementos de ejemplo para editar más rápido</span>
+          </label>
+
+          <p class="hint-text">
+            Podrás compartir la lista (y activar tiempo real si tienes Firebase o Supabase) justo después de crearla.
+          </p>
+
+          <div class="wizard-nav-row">
+            <button type="button" id="btn-wiz-back-step1" class="btn btn-ghost btn-sm">← Cambiar plantilla</button>
+            <button type="submit" class="btn btn-primary">Crear lista y empezar →</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW C: WORKSPACE (existing Hero + 3 Tabs) -->
+    <div id="workspace-screen" hidden>
+    <!-- Navigation Tabs (bottom bar on mobile, top segmented bar on desktop) -->
+    <nav class="tab-nav no-print" aria-label="Secciones principales">
+      <button type="button" class="tab-btn is-active" data-tab="list" id="tab-btn-list" aria-selected="true">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 11l3 3L22 4"/>
+          <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+        </svg>
+        <span>Lista</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="people" id="tab-btn-people" aria-selected="false">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M22 21v-2a4 4 0 00-3-3.87"/>
+          <path d="M16 3.13a4 4 0 010 7.75"/>
+        </svg>
+        <span>Personas</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="settings" id="tab-btn-settings" aria-selected="false">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+
+    <main class="main">
+      <!-- Compact Event Hero Card -->
+      <section class="panel hero-card" id="event-hero" aria-label="Resumen del evento">
+        <div class="hero-top">
+          <div class="hero-title-wrap">
+            <h2 id="hero-title" class="hero-title">Barbacoa de fin de semana</h2>
+            <div class="hero-meta-row">
+              <span id="hero-date-badge" class="meta-chip" hidden></span>
+              <span id="hero-people-badge" class="meta-chip" hidden></span>
+              <span id="hero-location-wrap" class="location-wrap" hidden>
+                <span id="hero-location-text" class="meta-chip"></span>
+                <a id="hero-maps-link" class="meta-chip meta-chip-link" target="_blank" rel="noopener noreferrer" hidden>Cómo llegar ↗</a>
+              </span>
+            </div>
+          </div>
+          <button type="button" id="btn-edit-event" class="btn btn-secondary btn-sm no-print">Editar evento</button>
+        </div>
+
+        <p id="hero-summary-line" class="hero-summary"></p>
+
+        <div class="hero-progress-wrap">
+          <progress id="checklist-progress" class="progress-bar progress-green" max="100" value="0">0%</progress>
+          <div class="progress-caption">
+            <span id="hero-checklist-label">0 / 0 hechos</span>
+            <span id="hero-budget-label" hidden></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: LISTA -->
+      <div id="tab-panel-list" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-list">
+        <!-- Live Activity Strip -->
+        <section id="activity-strip" class="panel activity-strip no-print" hidden aria-live="polite">
+          <div class="activity-main">
+            <span class="activity-dot" aria-hidden="true"></span>
+            <span id="activity-latest-text">Sala en directo conectada.</span>
+          </div>
+          <div class="activity-actions">
+            <button type="button" id="btn-toggle-activity" class="btn btn-ghost btn-xs" aria-expanded="false" aria-controls="activity-log-drawer">Historial</button>
+            <button type="button" id="btn-notify-quick" class="btn btn-secondary btn-xs" aria-label="Activar o desactivar notificaciones">Avisos</button>
+          </div>
+          <ul id="activity-log-drawer" class="activity-log" hidden></ul>
+        </section>
+
+        <!-- Visual Filters: Status Pills + Always-Visible Category Chips -->
+        <section class="panel filters-compact no-print" aria-label="Filtros rápidos">
+          <div class="status-pills" role="group" aria-label="Filtrar por estado">
+            <button type="button" class="pill-btn is-active" data-status="all" id="pill-status-all">Todos</button>
+            <button type="button" class="pill-btn" data-status="pending" id="pill-status-pending">Pendientes</button>
+            <button type="button" class="pill-btn" data-status="done" id="pill-status-done">Hechos</button>
+          </div>
+
+          <!-- Always-visible scrollable category chips -->
+          <div id="category-chips-bar" class="chips-scroll" role="group" aria-label="Filtrar por categoría" hidden></div>
+
+          <div class="filter-controls-row">
+            <label class="sr-only" for="filter-search">Buscar</label>
+            <input type="search" id="filter-search" class="search-input" placeholder="Buscar artículo, nota o persona...">
+            <div id="filter-assigned-wrap" class="filter-person-wrap">
+              <label class="sr-only" for="filter-assigned" id="lbl-filter-assigned">Responsable</label>
+              <select id="filter-assigned" class="filter-select-compact" aria-label="Filtrar por persona">
+                <option value="">Todas las pers.</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Desktop primary add button -->
+        <div class="desktop-add-row no-print">
+          <button type="button" id="btn-open-add-desktop" class="btn btn-primary">+ Añadir elemento</button>
+        </div>
+
+        <!-- Grouped Item Cards -->
+        <section id="items-container" class="groups-stack" aria-live="polite"></section>
+      </div>
+
+      <!-- TAB 2: PERSONAS Y GASTOS -->
+      <div id="tab-panel-people" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-people" hidden>
+        <section class="panel" id="participants-disabled-note" hidden>
+          <h2>Personas y reparto desactivados</h2>
+          <p class="panel-subtitle">Esta lista está en modo checklist personal. Activa «Personas y reparto» en Ajustes si quieres dividir tareas o gastos.</p>
+          <button type="button" id="btn-enable-participants-cta" class="btn btn-primary btn-sm mt-12">Activar personas y reparto</button>
+        </section>
+
+        <div id="participants-content" class="stack-md">
+          <!-- Prominent Visual Recap: Quién paga a quién -->
+          <section class="panel recap-panel" id="recap-panel">
+            <div class="panel-header-tight">
+              <div>
+                <h2>Resumen: Quién paga a quién</h2>
+                <p class="panel-subtitle">Se actualiza al instante con lo tachado y las excepciones de cada persona.</p>
+              </div>
+              <button type="button" id="btn-copy-recap" class="btn btn-primary btn-sm no-print">Copiar pagos</button>
+            </div>
+
+            <div class="stats-mini-grid">
+              <div class="stat-mini">
+                <span class="stat-mini-label">Ya pagado</span>
+                <strong class="stat-mini-value" id="recap-paid-total">—</strong>
+              </div>
+              <div class="stat-mini">
+                <span class="stat-mini-label">Cuota base</span>
+                <strong class="stat-mini-value" id="recap-base-share">—</strong>
+              </div>
+              <div class="stat-mini">
+                <span class="stat-mini-label">Total lista</span>
+                <strong class="stat-mini-value" id="recap-list-total">—</strong>
+              </div>
+            </div>
+
+            <div id="unassigned-paid-hint" class="info-callout" hidden></div>
+            <div id="rules-adjusted-note" class="info-callout info-callout-warn" hidden></div>
+
+            <div id="recap-exceptions-wrap" class="exceptions-wrap" hidden>
+              <h3>Excepciones aplicadas</h3>
+              <ul id="recap-exceptions-list" class="exceptions-list"></ul>
+            </div>
+
+            <div class="transfers-section">
+              <div id="transfers-empty" class="recap-empty" hidden></div>
+              <ul id="transfers-list" class="transfers-list"></ul>
+            </div>
+          </section>
+
+          <!-- X Attendees Stepper -->
+          <section class="panel">
+            <div class="panel-header-tight">
+              <div>
+                <h2>¿Cuántos vais en total?</h2>
+                <p class="panel-subtitle">Los organizadores siempre cuentan dentro del total de asistentes.</p>
+              </div>
+              <div class="stepper" role="group" aria-label="Total de asistentes">
+                <button type="button" id="btn-attendees-minus" class="stepper-btn" aria-label="Restar un asistente">−</button>
+                <label class="sr-only" for="input-total-attendees">Total de asistentes</label>
+                <input type="number" id="input-total-attendees" class="stepper-input" min="0" max="500" step="1" inputmode="numeric">
+                <button type="button" id="btn-attendees-plus" class="stepper-btn" aria-label="Sumar un asistente">+</button>
+              </div>
+            </div>
+
+            <div class="stats-mini-grid stats-two-col">
+              <div class="stat-mini">
+                <span class="stat-mini-label">Asistentes totales</span>
+                <strong class="stat-mini-value" id="stat-total-attendees">0</strong>
+              </div>
+              <div class="stat-mini">
+                <span class="stat-mini-label">Organizadores (★)</span>
+                <strong class="stat-mini-value" id="stat-organizer-count">0</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- Named People & Organizer Star Toggle -->
+          <section class="panel">
+            <h2>Personas con nombre y organizadores</h2>
+            <p class="panel-subtitle">Pulsa ★ para marcar quién organiza. Solo hace falta añadir a quienes quieras seguir o ajustar su cuota.</p>
+
+            <form id="add-participant-form" class="add-person-form no-print">
+              <label class="sr-only" for="new-participant-input">Nombre de la persona</label>
+              <input type="text" id="new-participant-input" maxlength="50" placeholder="Nombre (ej. Ana)">
+              <label class="checkbox-label checkbox-compact">
+                <input type="checkbox" id="new-participant-organizer">
+                <span>★ Organiza</span>
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm">Añadir</button>
+            </form>
+
+            <div id="participants-chips" class="chips-wrap" aria-live="polite"></div>
+          </section>
+
+          <!-- Per-Person Breakdown with Payment Rule Button -->
+          <section class="panel" id="balances-panel">
+            <h2>Detalle y cuota de cada persona</h2>
+            <p class="panel-subtitle">Pulsa «Ajustar pago» si alguien no paga, asume un extra o aporta una cantidad fija.</p>
+            <div id="balances-cards" class="balances-stack"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 3: AJUSTES -->
+      <div id="tab-panel-settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
+        <div class="stack-md">
+          <section class="panel">
+            <h2>Plantillas rápidas</h2>
+            <p class="panel-subtitle">Cambia el tipo de lista en un toque.</p>
+            <div id="templates-grid" class="templates-grid"></div>
+          </section>
+
+          <section class="panel">
+            <h2>Personalizar lista</h2>
+            <p class="panel-subtitle">Enciende solo lo que uses y adapta los nombres a tu grupo.</p>
+
+            <div class="toggle-grid">
+              <label class="checkbox-label">
+                <input type="checkbox" id="feat-budget">
+                <span>Precios y presupuesto</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="feat-units">
+                <span>Unidades / cantidades</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="feat-participants">
+                <span>Personas y reparto</span>
+              </label>
+            </div>
+
+            <div class="settings-fields-grid">
+              <div class="field">
+                <label for="currency-select">Moneda</label>
+                <select id="currency-select">
+                  <option value="EUR">EUR (€)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="GBP">GBP (£)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="label-group">Nombre para grupos</label>
+                <input type="text" id="label-group" maxlength="32" placeholder="Categoría">
+              </div>
+              <div class="field">
+                <label for="label-item">Nombre para filas</label>
+                <input type="text" id="label-item" maxlength="32" placeholder="Artículo">
+              </div>
+              <div class="field">
+                <label for="label-assigned">Nombre para asignación</label>
+                <input type="text" id="label-assigned" maxlength="32" placeholder="Responsable">
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Sincronización en tiempo real</h2>
+            <p class="panel-subtitle">
+              Esta demo pública no usa servidor ni cuentas de terceros. Si despliegas tu propia copia, puedes activar <strong>Firebase</strong> o <strong>Supabase</strong> con una sola variable (<code>VITE_SYNC_PROVIDER</code>).
+            </p>
+
+            <div id="provider-fallback-note" class="info-callout info-callout-warn" hidden></div>
+            <div id="providers-list" class="providers-stack"></div>
+
+            <div class="settings-fields-grid mt-12">
+              <div class="field">
+                <label for="input-actor-name">Tu nombre para los avisos (solo en memoria)</label>
+                <input type="text" id="input-actor-name" maxlength="40" placeholder="Ej. Ana">
+              </div>
+              <div class="field">
+                <label>Notificaciones en este dispositivo</label>
+                <div class="notify-row">
+                  <button type="button" id="btn-toggle-notifications" class="btn btn-secondary btn-sm">Activar notificaciones</button>
+                  <span id="notifications-status-text" class="panel-subtitle">Desactivadas</span>
+                </div>
+              </div>
+            </div>
+
+            <p class="hint-text">
+              En <strong>iPhone/iPad</strong>, Apple solo permite notificaciones web si primero añades la app a tu pantalla de inicio (<em>Compartir → Añadir a pantalla de inicio</em>).
+            </p>
+
+            <div id="realtime-room-actions" class="actions-bar mt-12" hidden>
+              <button type="button" id="btn-create-live-room" class="btn btn-primary btn-sm">Crear sala en directo</button>
+              <button type="button" id="btn-leave-live-room" class="btn btn-ghost btn-sm" hidden>Salir de la sala</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Guardar, exportar e instalar</h2>
+            <p class="panel-subtitle">Tu lista vive en memoria mientras navegas (0 almacenamiento en el navegador).</p>
+            <div class="actions-bar">
+              <button type="button" id="btn-export-csv" class="btn btn-secondary btn-sm">Exportar CSV</button>
+              <button type="button" id="btn-export-json" class="btn btn-secondary btn-sm">Exportar JSON</button>
+              <button type="button" id="btn-import-json" class="btn btn-secondary btn-sm">Importar JSON</button>
+              <input type="file" id="import-file-input" accept="application/json,.json" hidden>
+              <button type="button" id="btn-print" class="btn btn-ghost btn-sm">Imprimir / PDF</button>
+              <button type="button" id="btn-install-app" class="btn btn-secondary btn-sm" hidden>Instalar app</button>
+              <button type="button" id="btn-settings-home" class="btn btn-secondary btn-sm">Volver al inicio</button>
+              <button type="button" id="btn-new-blank" class="btn btn-danger-ghost btn-sm">Lista vacía</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    </div>
+
+    <footer class="footer no-print">
+      <p>TeamList v3.2 — Software libre (MIT). 0 almacenamiento en el dispositivo.</p>
+      <p class="footer-note">Sin cookies, sin analíticas y sin cuentas obligatorias.</p>
+    </footer>
+  </div>
+
+  <!-- Mobile Floating + Añadir CTA -->
+  <button type="button" id="btn-fab-add" class="fab-add no-print" aria-label="Añadir elemento" hidden>+ Añadir</button>
+
+  <!-- Modal: Edit Event Details + Photon Location Autocomplete -->
+  <div id="event-modal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="event-modal-title">Detalles del evento</h2>
+        <button type="button" id="btn-close-event-modal" class="btn-icon" aria-label="Cerrar ventana">×</button>
+      </div>
+      <form id="event-form" class="modal-form">
+        <div class="field">
+          <label for="list-title">Nombre del plan o lista</label>
+          <input type="text" id="list-title" maxlength="80" placeholder="Ej. Barbacoa de fin de semana" required>
+        </div>
+        <div class="edit-two-col">
+          <div class="field">
+            <label for="list-date">Fecha</label>
+            <input type="date" id="list-date">
+          </div>
+          <div class="field" id="budget-input-field">
+            <label for="list-budget">Presupuesto (<span class="js-currency-symbol">€</span>)</label>
+            <input type="number" id="list-budget" min="0" max="10000000" step="1" inputmode="decimal" placeholder="Opcional">
+          </div>
+        </div>
+        <div class="field location-field">
+          <label for="list-location">Lugar (calle, sitio o enlace Maps)</label>
+          <div class="input-clear-wrap">
+            <input type="text" id="list-location" maxlength="80" autocomplete="off" placeholder="Escribe para buscar...">
+            <button type="button" id="btn-clear-location" class="btn-clear-input" aria-label="Borrar ubicación" hidden>×</button>
+          </div>
+          <span id="location-status" class="hint-text" hidden>Buscando lugares...</span>
+          <ul id="location-suggestions" class="suggestions-list" role="listbox" aria-label="Sugerencias de ubicación" hidden></ul>
+          <span class="hint-text">Búsqueda gratuita con OpenStreetMap (Photon).</span>
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+          <button type="button" id="btn-cancel-event" class="btn btn-ghost btn-sm">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Modularized Add / Edit Item -->
+  <div id="item-modal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="item-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="item-modal-title">Añadir elemento</h2>
+        <button type="button" id="btn-close-item-modal" class="btn-icon" aria-label="Cerrar ventana">×</button>
+      </div>
+      <form id="item-form" class="modal-form">
+        <div class="field">
+          <label for="item-name" id="lbl-item-name">¿Qué necesitas?</label>
+          <input type="text" id="item-name" maxlength="80" placeholder="Ej. Hielo, bebidas, pan..." required>
+        </div>
+
+        <!-- Visual Category Chip Picker + New Category Input -->
+        <div class="field">
+          <label id="lbl-item-group" for="item-group">Categoría</label>
+          <div id="item-group-chips" class="picker-chips" role="group" aria-label="Elegir categoría"></div>
+          <input type="text" id="item-group" maxlength="50" placeholder="Nombre de la nueva categoría..." hidden>
+        </div>
+
+        <!-- Tactile Units Stepper + Clean Price Input -->
+        <div class="edit-two-col">
+          <div class="field" id="item-units-field">
+            <label for="item-units">Cantidad</label>
+            <div class="stepper stepper-full">
+              <button type="button" id="btn-units-minus" class="stepper-btn" aria-label="Restar unidad">−</button>
+              <input type="number" id="item-units" class="stepper-input stepper-input-grow" min="0" max="100000" step="1" value="1" inputmode="decimal">
+              <button type="button" id="btn-units-plus" class="stepper-btn" aria-label="Sumar unidad">+</button>
+            </div>
+          </div>
+          <div class="field" id="item-price-field">
+            <label for="item-price">Precio por ud. (<span class="js-currency-symbol">€</span>)</label>
+            <input type="number" id="item-price" min="0" max="1000000" step="0.01" placeholder="0,00" inputmode="decimal">
+          </div>
+        </div>
+
+        <div id="item-line-preview" class="line-subtotal-box" hidden></div>
+
+        <!-- Visual Assignee Chips (organizers first) -->
+        <div class="field" id="item-assigned-field">
+          <label id="lbl-item-assigned">¿Quién lo lleva o paga?</label>
+          <div id="item-assigned-chips" class="picker-chips" role="group" aria-label="Elegir persona"></div>
+        </div>
+
+        <div class="field">
+          <label for="item-note">Nota (opcional)</label>
+          <input type="text" id="item-note" maxlength="160" placeholder="Alergias, tienda, marca...">
+        </div>
+
+        <div class="modal-actions">
+          <button type="submit" id="btn-submit-item" class="btn btn-primary btn-sm">Guardar</button>
+          <button type="button" id="btn-delete-item-modal" class="btn btn-danger-ghost btn-sm" hidden>Eliminar</button>
+          <button type="button" id="btn-cancel-item" class="btn btn-ghost btn-sm">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Adjust Payment Rule for a Person -->
+  <div id="payment-rule-modal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="rule-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="rule-modal-title">Ajustar pago</h2>
+        <button type="button" id="btn-close-rule-modal" class="btn-icon" aria-label="Cerrar ventana">×</button>
+      </div>
+      <p class="panel-subtitle" id="rule-modal-subtitle">Elige cómo participa en los gastos.</p>
+
+      <form id="payment-rule-form" class="modal-form mt-12">
+        <div class="rule-cards-grid" role="group" aria-label="Tipo de reparto">
+          <button type="button" class="rule-option-card is-active" data-rule-mode="equal">
+            <strong>Igual que todos</strong>
+            <span>Paga su parte normal</span>
+          </button>
+          <button type="button" class="rule-option-card" data-rule-mode="exempt">
+            <strong>No paga</strong>
+            <span>Invitado (0 €), el resto lo cubre</span>
+          </button>
+          <button type="button" class="rule-option-card" data-rule-mode="extra">
+            <strong>Asume más (+)</strong>
+            <span>Su parte más un extra fijo</span>
+          </button>
+          <button type="button" class="rule-option-card" data-rule-mode="fixed">
+            <strong>Cantidad fija</strong>
+            <span>Paga exactamente ese importe</span>
+          </button>
+        </div>
+
+        <div class="field" id="rule-amount-field" hidden>
+          <label for="rule-amount-input" id="rule-amount-label">Importe (<span class="js-currency-symbol">€</span>)</label>
+          <input type="number" id="rule-amount-input" min="0" max="1000000" step="0.5" placeholder="0,00" inputmode="decimal">
+        </div>
+
+        <div class="field">
+          <label for="rule-reason-input">Motivo (opcional)</label>
+          <input type="text" id="rule-reason-input" maxlength="60" placeholder="Ej. Cumpleañero, solo café...">
+          <div id="rule-reason-chips" class="picker-chips"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary btn-sm">Guardar ajuste</button>
+          <button type="button" id="btn-reset-rule" class="btn btn-ghost btn-sm">Volver a igual</button>
+          <button type="button" id="btn-cancel-rule" class="btn btn-ghost btn-sm">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Share (with on-demand realtime room activation) -->
+  <div id="share-modal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="share-modal-title">Compartir lista</h2>
+        <button type="button" id="btn-close-share-modal" class="btn-icon" aria-label="Cerrar ventana">×</button>
+      </div>
+
+      <!-- Optional on-demand choice when Firebase/Supabase is configured and room not yet created -->
+      <div id="share-choice-box" class="share-choice-box" hidden>
+        <p class="panel-subtitle">¿Cómo quieres compartir esta lista?</p>
+        <div class="modal-actions">
+          <button type="button" id="btn-activate-live-room" class="btn btn-primary btn-sm">Activar sala en tiempo real</button>
+          <button type="button" id="btn-share-snapshot-only" class="btn btn-secondary btn-sm">Compartir copia sin servidor</button>
+        </div>
+      </div>
+
+      <p id="share-modal-desc" class="panel-subtitle"></p>
+      <div id="share-url-section">
+        <label class="sr-only" for="share-url-input">Enlace para compartir</label>
+        <input type="text" id="share-url-input" class="share-url-input" readonly>
+        <div class="modal-actions">
+          <button type="button" id="btn-copy-share-url" class="btn btn-primary btn-sm">Copiar enlace</button>
+          <button type="button" id="btn-copy-wa-modal" class="btn btn-secondary btn-sm">Copiar resumen</button>
+          <button type="button" id="btn-open-wa" class="btn btn-secondary btn-sm">WhatsApp</button>
+        </div>
+      </div>
+      <p id="share-realtime-tip" class="hint-text mt-12"></p>
+      <div id="share-guide-btn-wrap" class="mt-12" hidden>
+        <button type="button" id="btn-share-open-sync-guide" class="btn btn-ghost btn-xs">¿Cómo activar tiempo real con Firebase o Supabase?</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Quick Sync Setup Guide (Firebase / Supabase) -->
+  <div id="sync-guide-modal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="sync-guide-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="sync-guide-title">Tiempo real con tu propio servidor</h2>
+        <button type="button" id="btn-close-sync-guide" class="btn-icon" aria-label="Cerrar ventana">×</button>
+      </div>
+      <p class="panel-subtitle">
+        La demo pública funciona <strong>100% sin servidor</strong> para no guardar tus datos ni usar cuentas ajenas.
+      </p>
+      <ul class="install-steps">
+        <li><strong>Paso 1:</strong> crea tu proyecto gratuito en <strong>Firebase</strong> (Realtime Database) o <strong>Supabase</strong>.</li>
+        <li><strong>Paso 2:</strong> aplica las reglas o el SQL de <code>docs/firebase-database.rules.json</code> o <code>docs/supabase-schema.sql</code>.</li>
+        <li><strong>Paso 3:</strong> añade en tu <code>.env.local</code> (o hosting) la variable <code>VITE_SYNC_PROVIDER=firebase</code> o <code>supabase</code> junto a tu URL/clave.</li>
+        <li><strong>Paso 4:</strong> crea la lista como siempre y activa la sala en directo cuando pulses <strong>Compartir</strong>.</li>
+      </ul>
+      <p class="hint-text">Tutorial completo paso a paso en <code>docs/REALTIME_SETUP.md</code> dentro del repositorio de GitHub.</p>
+      <div class="modal-footer">
+        <button type="button" id="btn-sync-guide-ok" class="btn btn-primary btn-sm">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Install App Guide -->
+  <div id="install-modal" class="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="install-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="install-modal-title">Usar TeamList como app móvil</h2>
+        <button type="button" id="btn-close-install-modal" class="btn-icon" aria-label="Cerrar ventana">×</button>
+      </div>
+      <p class="panel-subtitle">
+        Funciona a pantalla completa y sin conexión como PWA ligera, sin tiendas ni registros.
+      </p>
+      <ul class="install-steps">
+        <li><strong>iPhone / iPad (Safari):</strong> pulsa <strong>Compartir</strong> y elige <strong>Añadir a pantalla de inicio</strong>.</li>
+        <li><strong>Android (Chrome):</strong> pulsa el menú <strong>⋮</strong> y elige <strong>Instalar aplicación</strong>.</li>
+        <li><strong>Escritorio (Chrome / Edge):</strong> pulsa el icono de instalación en la barra de direcciones.</li>
+      </ul>
+      <div class="modal-footer">
+        <button type="button" id="btn-install-modal-ok" class="btn btn-secondary btn-sm">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
