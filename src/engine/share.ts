@@ -162,9 +162,11 @@ async function deflateBytes(input: Uint8Array): Promise<Uint8Array | null> {
   try {
     const stream = new CompressionStream('deflate-raw');
     const writer = stream.writable.getWriter();
+    // Consume readable concurrently to prevent Web Streams backpressure deadlock in Chromium/Safari.
+    const readPromise = new Response(stream.readable).arrayBuffer();
     await writer.write(toArrayBuffer(input));
     await writer.close();
-    const buffer = await new Response(stream.readable).arrayBuffer();
+    const buffer = await readPromise;
     return new Uint8Array(buffer);
   } catch {
     return null;
@@ -176,27 +178,36 @@ async function inflateBytes(input: Uint8Array): Promise<Uint8Array | null> {
   try {
     const stream = new DecompressionStream('deflate-raw');
     const writer = stream.writable.getWriter();
-    await writer.write(toArrayBuffer(input));
-    await writer.close();
     const reader = stream.readable.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_IMPORT_BYTES) {
-        await reader.cancel();
-        return null;
+
+    const readAll = (async (): Promise<Uint8Array | null> => {
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_IMPORT_BYTES) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(value);
       }
-      chunks.push(value);
-    }
-    const merged = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      merged.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
+      const merged = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return merged;
+    })();
+
+    const writeAll = (async () => {
+      await writer.write(toArrayBuffer(input));
+      await writer.close();
+    })();
+
+    const [merged] = await Promise.all([readAll, writeAll]);
     return merged;
   } catch {
     return null;

@@ -1669,10 +1669,22 @@ input, select, textarea {
   gap: 12px;
 }
 
+.field input[type="date"] {
+  min-width: 0;
+  max-width: 100%;
+  display: block;
+}
+
 .edit-two-col {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
+}
+
+@media (min-width: 480px) {
+  .edit-two-col {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .modal-actions {

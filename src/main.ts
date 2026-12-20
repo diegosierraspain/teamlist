@@ -9,6 +9,7 @@ import {
 import { buildMapsUrl, searchPlacesPhoton } from './engine/location';
 import {
   buildShareUrl,
+  encodeStateToHash,
   parsePastedShareInput,
   readStateFromHash,
 } from './engine/share';
@@ -82,6 +83,8 @@ let draftRuleMode: PaymentRuleMode = 'equal';
 let draftLocationPlace: LocationPlace | null = null;
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 let lastShareUrl = '';
+let hashSyncTimer: number | null = null;
+let hashSyncFailed = false;
 
 // Pluggable Sync Provider state (serverless by default)
 const syncRegistry = createSyncRegistry();
@@ -985,6 +988,34 @@ function syncSettingsControls(): void {
   byId<HTMLInputElement>('label-assigned').value = state.labels.assignedLabel;
 }
 
+function scheduleHashSync(immediate = false): void {
+  if (activeView !== 'workspace' || activeRoomId !== null) return;
+  if (hashSyncTimer !== null) {
+    window.clearTimeout(hashSyncTimer);
+    hashSyncTimer = null;
+  }
+  const runSync = async () => {
+    hashSyncTimer = null;
+    if (activeView !== 'workspace' || activeRoomId !== null) return;
+    try {
+      const nextHash = await encodeStateToHash(state);
+      hashSyncFailed = false;
+      if (window.location.hash !== nextHash) {
+        history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+      }
+    } catch {
+      hashSyncFailed = true;
+    }
+  };
+  if (immediate) {
+    void runSync();
+  } else {
+    hashSyncTimer = window.setTimeout(() => {
+      void runSync();
+    }, 350);
+  }
+}
+
 function renderAll(): void {
   const metrics = computeListMetrics(state, filters);
   renderHero(metrics);
@@ -993,6 +1024,7 @@ function renderAll(): void {
   renderPeopleTab(metrics);
   renderActivityStrip();
   updateNotificationControls();
+  scheduleHashSync();
 }
 
 /* ---------- Item Modal Helpers (Visual Pickers + Live Subtotal) ---------- */
@@ -1532,10 +1564,11 @@ function bindEvents(): void {
     state = nextState;
     filters = { group: '', status: 'all', assignedTo: '', search: '' };
     syncSettingsControls();
-    renderAll();
     switchTab('list');
     showView('workspace');
-    showToast(`Evento «${state.title}» listo.`, 'success');
+    renderAll();
+    scheduleHashSync(true);
+    showToast(`Evento «${state.title}» listo. El enlace se actualiza solo.`, 'success');
   });
 
   // Sync guide modal
@@ -2010,6 +2043,13 @@ function bindEvents(): void {
 
   window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
     if (theme === 'system') applyTheme('system');
+  });
+
+  window.addEventListener('beforeunload', (e) => {
+    if (activeView === 'workspace' && activeRoomId === null && hashSyncFailed) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
   });
 }
 
