@@ -1,5 +1,5 @@
-# Multi-stage hardened build for TeamList v2.0
-FROM node:20-alpine AS builder
+# Multi-stage hardened build for TeamList v3.2
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -10,7 +10,7 @@ COPY public ./public
 COPY src ./src
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
 COPY --chown=nginx:nginx docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chown=nginx:nginx --from=builder /app/dist /usr/share/nginx/html
 
